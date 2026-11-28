@@ -297,3 +297,96 @@ export async function salvarMateria(m: NovaMateria): Promise<string> {
   }
   return id;
 }
+
+// ---------- Leitura completa para as telas Hoje, Notas e Faltas ----------
+
+export interface AvaliacaoCompleta {
+  id: string;
+  nome: string;
+  data: string | null;
+  hora: string | null;
+  valor_pontos: number;
+  conteudo: string | null;
+  nota: number | null;
+}
+
+export interface BlocoCompleto {
+  id: string;
+  categoria: 'provas' | 'trabalhos' | 'extras';
+  valor_na_nota: number;
+  pontos_totais: number;
+  modo: 'soma' | 'media';
+  avaliacoes: AvaliacaoCompleta[];
+}
+
+export interface MateriaCompleta extends MateriaResumo {
+  media_aprovacao: number;
+  total_aulas: number;
+  limite_faltas_pct: number;
+  faltas_iniciais: number;
+  faltas_lancadas: number;
+  faltas_hoje: number;
+  blocos: BlocoCompleto[];
+}
+
+export async function listarMateriasCompletas(periodoId: string, hoje: string): Promise<MateriaCompleta[]> {
+  const materias = await consultar<Omit<MateriaCompleta, 'blocos' | 'faltas_lancadas' | 'faltas_hoje'>>(
+    `SELECT id, codigo, turma, nome, predio, cor, media_aprovacao, total_aulas, limite_faltas_pct, faltas_iniciais
+       FROM materias WHERE periodo_id = ? ORDER BY codigo`,
+    [periodoId],
+  );
+  const blocos = await consultar<Omit<BlocoCompleto, 'avaliacoes'> & { materia_id: string }>(
+    `SELECT b.id, b.materia_id, b.categoria, b.valor_na_nota, b.pontos_totais, b.modo
+       FROM blocos b JOIN materias m ON m.id = b.materia_id WHERE m.periodo_id = ?
+      ORDER BY CASE b.categoria WHEN 'provas' THEN 1 WHEN 'trabalhos' THEN 2 ELSE 3 END`,
+    [periodoId],
+  );
+  const avaliacoes = await consultar<AvaliacaoCompleta & { bloco_id: string }>(
+    `SELECT a.id, a.bloco_id, a.nome, a.data, a.hora, a.valor_pontos, a.conteudo, a.nota
+       FROM avaliacoes a JOIN blocos b ON b.id = a.bloco_id JOIN materias m ON m.id = b.materia_id
+      WHERE m.periodo_id = ? ORDER BY COALESCE(a.data, '9999-12-31'), a.nome`,
+    [periodoId],
+  );
+  const faltas = await consultar<{ materia_id: string; total: number; hoje: number }>(
+    `SELECT f.materia_id, SUM(f.quantidade) AS total, SUM(CASE WHEN f.data = ? THEN f.quantidade ELSE 0 END) AS hoje
+       FROM faltas f JOIN materias m ON m.id = f.materia_id WHERE m.periodo_id = ? GROUP BY f.materia_id`,
+    [hoje, periodoId],
+  );
+  return materias.map((m) => {
+    const f = faltas.find((x) => x.materia_id === m.id);
+    return {
+      ...m,
+      faltas_lancadas: f?.total ?? 0,
+      faltas_hoje: f?.hoje ?? 0,
+      blocos: blocos
+        .filter((b) => b.materia_id === m.id)
+        .map(({ materia_id: _m, ...b }) => ({
+          ...b,
+          avaliacoes: avaliacoes.filter((a) => a.bloco_id === b.id).map(({ bloco_id: _b, ...a }) => a),
+        })),
+    };
+  });
+}
+
+/** Registra faltas numa data (o "Faltei" passa 1 por slot da aula). */
+export async function registrarFalta(materiaId: string, data: string, quantidade: number): Promise<void> {
+  await executar('INSERT INTO faltas (id, materia_id, data, quantidade) VALUES (?, ?, ?, ?)', [novoId(), materiaId, data, quantidade]);
+}
+
+/** Desfaz 1 falta: tira da falta lançada mais recente; se não houver, das faltas iniciais. */
+export async function removerUmaFalta(materiaId: string): Promise<void> {
+  const [ultima] = await consultar<{ id: string; quantidade: number }>(
+    'SELECT id, quantidade FROM faltas WHERE materia_id = ? ORDER BY data DESC, rowid DESC LIMIT 1',
+    [materiaId],
+  );
+  if (ultima) {
+    if (ultima.quantidade > 1) await executar('UPDATE faltas SET quantidade = quantidade - 1 WHERE id = ?', [ultima.id]);
+    else await executar('DELETE FROM faltas WHERE id = ?', [ultima.id]);
+  } else {
+    await executar('UPDATE materias SET faltas_iniciais = MAX(faltas_iniciais - 1, 0) WHERE id = ?', [materiaId]);
+  }
+}
+
+export async function lancarNota(avaliacaoId: string, nota: number | null): Promise<void> {
+  await executar('UPDATE avaliacoes SET nota = ? WHERE id = ?', [nota, avaliacaoId]);
+}

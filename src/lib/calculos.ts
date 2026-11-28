@@ -266,3 +266,25 @@ export function agruparAulasDoDia(horarios: (Horario & { materia_id: string })[]
   }
   return grupos;
 }
+
+/** Maior nota final possível: todas as avaliações pendentes (fora extras) com nota máxima. */
+export function notaMaximaPossivel(blocos: Bloco[]): number {
+  const cenario: Bloco[] = blocos.map((b) => ({
+    ...b,
+    avaliacoes: b.avaliacoes.map((a) => {
+      if (a.nota !== null || b.categoria === 'extras') return a;
+      return { ...a, nota: b.modo === 'soma' ? a.valor_pontos : 10 };
+    }),
+  }));
+  return notaParcial(cenario);
+}
+
+/** Nota que ainda pode ser conquistada nas avaliações pendentes. */
+export function aindaEmJogo(blocos: Bloco[]): number {
+  return Math.max(0, notaMaximaPossivel(blocos) - notaParcial(blocos));
+}
+
+/** Dias corridos de hoje até a data (aaaa-mm-dd). */
+export function diasAte(hoje: string, data: string): number {
+  return Math.round((parseData(data).getTime() - parseData(hoje).getTime()) / 86400000);
+}

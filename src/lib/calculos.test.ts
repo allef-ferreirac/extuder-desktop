@@ -140,3 +140,13 @@ describe('números digitados em pt-BR', () => {
     expect(lerNumero('abc')).toBeNull();
   });
 });
+
+import { aindaEmJogo, diasAte } from './calculos';
+describe('ainda em jogo e dias', () => {
+  it('P3 de 40 pontos vale 2,40 na nota (bloco de 6)', () => {
+    expect(formatarNota(aindaEmJogo([provasSoma]))).toBe('2,40');
+  });
+  it('dias até a prova', () => {
+    expect(diasAte('2026-11-28', '2026-12-03')).toBe(5);
+  });
+});
