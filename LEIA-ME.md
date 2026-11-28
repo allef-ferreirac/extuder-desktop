@@ -16,7 +16,7 @@ Repositório: github.com/allef-ferreirac/extuder-desktop → aba **Actions** →
 ## Etapas
 1. [x] Esqueleto: janela, menu lateral, banco local, backup automático, períodos
 2. [x] Cálculos com testes (caso obrigatório MTM122)
-3. [ ] Assistente "+ Nova matéria"
+3. [x] Assistente "+ Nova matéria"
 4. [ ] Telas Hoje, Horários, Notas, Faltas com dados reais
 5. [ ] Matéria, Avaliações, Notificações (ajustes)
 6. [ ] Avisos do Windows (com o app aberto)
