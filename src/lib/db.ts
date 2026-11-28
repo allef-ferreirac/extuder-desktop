@@ -222,3 +222,78 @@ export async function listarHorarios(periodoId: string): Promise<HorarioComMater
     [periodoId],
   );
 }
+
+// ---------- Cadastro de matéria (assistente "+") ----------
+
+export interface NovaAvaliacao {
+  nome: string;
+  data: string | null;
+  hora: string | null;
+  valor_pontos: number;
+  conteudo: string | null;
+  nota: number | null;
+}
+
+export interface NovoBloco {
+  categoria: 'provas' | 'trabalhos' | 'extras';
+  valor_na_nota: number;
+  pontos_totais: number;
+  modo: 'soma' | 'media';
+  avaliacoes: NovaAvaliacao[];
+}
+
+export interface NovaMateria {
+  periodo_id: string;
+  codigo: string;
+  turma: string | null;
+  nome: string;
+  predio: string | null;
+  cor: string;
+  media_aprovacao: number;
+  total_aulas_calculado: number;
+  total_aulas: number;
+  limite_faltas_pct: number;
+  faltas_iniciais: number;
+  horarios: { dia_semana: number; slot: number; tipo: 'T' | 'P' }[];
+  blocos: NovoBloco[];
+}
+
+/** Grava a matéria inteira (horários, blocos e avaliações) numa única transação. */
+export async function salvarMateria(m: NovaMateria): Promise<string> {
+  const id = novoId();
+  await lote('BEGIN;');
+  try {
+    await executar(
+      `INSERT INTO materias (id, periodo_id, codigo, turma, nome, predio, cor, media_aprovacao,
+         total_aulas_calculado, total_aulas, limite_faltas_pct, faltas_iniciais)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      [
+        id, m.periodo_id, m.codigo, m.turma, m.nome, m.predio, m.cor, m.media_aprovacao,
+        m.total_aulas_calculado, m.total_aulas, m.limite_faltas_pct, m.faltas_iniciais,
+      ],
+    );
+    for (const h of m.horarios) {
+      await executar('INSERT INTO horarios (id, materia_id, dia_semana, slot, tipo) VALUES (?, ?, ?, ?, ?)', [
+        novoId(), id, h.dia_semana, h.slot, h.tipo,
+      ]);
+    }
+    for (const b of m.blocos) {
+      const blocoId = novoId();
+      await executar(
+        'INSERT INTO blocos (id, materia_id, categoria, valor_na_nota, pontos_totais, modo) VALUES (?, ?, ?, ?, ?, ?)',
+        [blocoId, id, b.categoria, b.valor_na_nota, b.pontos_totais, b.modo],
+      );
+      for (const a of b.avaliacoes) {
+        await executar(
+          'INSERT INTO avaliacoes (id, bloco_id, nome, data, hora, valor_pontos, conteudo, nota) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+          [novoId(), blocoId, a.nome, a.data, a.hora, a.valor_pontos, a.conteudo, a.nota],
+        );
+      }
+    }
+    await lote('COMMIT;');
+  } catch (e) {
+    await lote('ROLLBACK;');
+    throw e;
+  }
+  return id;
+}

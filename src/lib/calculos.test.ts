@@ -130,3 +130,13 @@ describe('demais regras', () => {
     expect(seg[0]).toMatchObject({ inicio: '19:00', fim: '20:40', quantidade: 2 });
   });
 });
+
+import { lerNumero } from './util';
+describe('números digitados em pt-BR', () => {
+  it('aceita vírgula e ponto', () => {
+    expect(lerNumero('7,5')).toBe(7.5);
+    expect(lerNumero('7.5')).toBe(7.5);
+    expect(lerNumero('')).toBeNull();
+    expect(lerNumero('abc')).toBeNull();
+  });
+});
