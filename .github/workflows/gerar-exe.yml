@@ -1,0 +1,72 @@
+# Gera o Extuder.exe (portátil) toda vez que o código muda no GitHub.
+# Resultado: aba "Actions" → execução mais recente → "Artifacts" → Extuder-portatil.
+name: Gerar Extuder.exe
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+
+      - name: Instalar dependências
+        run: npm install --no-audit --no-fund
+
+      - name: Testar cálculos (caso MTM122)
+        run: npm test
+
+      - name: Gerar ícone (letra E branca sobre azul)
+        shell: powershell
+        run: |
+          Add-Type -AssemblyName System.Drawing
+          $s = 1024
+          $bmp = New-Object System.Drawing.Bitmap $s, $s
+          $g = [System.Drawing.Graphics]::FromImage($bmp)
+          $g.SmoothingMode = 'AntiAlias'
+          $g.TextRenderingHint = 'AntiAlias'
+          $g.Clear([System.Drawing.Color]::Transparent)
+          $azul = New-Object System.Drawing.SolidBrush ([System.Drawing.Color]::FromArgb(59, 91, 219))
+          $r = 220; $d = $r * 2
+          $p = New-Object System.Drawing.Drawing2D.GraphicsPath
+          $p.AddArc(0, 0, $d, $d, 180, 90); $p.AddArc($s - $d, 0, $d, $d, 270, 90)
+          $p.AddArc($s - $d, $s - $d, $d, $d, 0, 90); $p.AddArc(0, $s - $d, $d, $d, 90, 90); $p.CloseFigure()
+          $g.FillPath($azul, $p)
+          $fonte = New-Object System.Drawing.Font ('Segoe UI', 520, [System.Drawing.FontStyle]::Bold, [System.Drawing.GraphicsUnit]::Pixel)
+          $fmt = New-Object System.Drawing.StringFormat
+          $fmt.Alignment = 'Center'; $fmt.LineAlignment = 'Center'
+          $g.DrawString('E', $fonte, [System.Drawing.Brushes]::White, (New-Object System.Drawing.RectangleF 0, 20, $s, $s), $fmt)
+          $bmp.Save("$PWD\app-icon.png", [System.Drawing.Imaging.ImageFormat]::Png)
+          $g.Dispose(); $bmp.Dispose()
+
+      - name: Converter ícone para os formatos do Windows
+        run: npx tauri icon app-icon.png
+
+      - name: Compilar
+        run: npx tauri build --no-bundle
+
+      - name: Montar pasta portátil
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path Extuder | Out-Null
+          Copy-Item src-tauri/target/release/extuder.exe Extuder/Extuder.exe
+          "Extuder - app portátil. Dê dois cliques em Extuder.exe. Seus dados ficam em extuder.db nesta mesma pasta e as cópias de segurança em backups/." | Out-File -Encoding utf8 Extuder/LEIA-ME.txt
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Extuder-portatil
+          path: Extuder/
+          retention-days: 90
