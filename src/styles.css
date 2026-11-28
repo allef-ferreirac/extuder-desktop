@@ -73,3 +73,45 @@ button, input, select { font: inherit; color: inherit; }
 .erro-texto { color: var(--alerta-texto); font-size: 13px; }
 .marcar { display: flex; gap: 8px; align-items: center; font-size: 14px; }
 .marcar input { width: 18px; height: 18px; }
+
+/* Assistente de matéria */
+.janela.larga { width: min(860px, 94vw); max-height: 92vh; }
+.assistente-topo { display: flex; align-items: baseline; gap: 12px; }
+.assistente-corpo { overflow-y: auto; display: flex; flex-direction: column; gap: 14px; padding-right: 4px; min-height: 0; flex: 1; }
+.passos { list-style: none; margin: 0; padding: 0; display: flex; gap: 8px; flex-wrap: wrap; font-size: 13px; color: var(--texto-3); }
+.passos li { display: flex; align-items: center; gap: 6px; padding: 6px 10px; border-radius: 16px; background: var(--fundo); }
+.passos li span { width: 20px; height: 20px; border-radius: 10px; display: grid; place-items: center; background: #fff; font-weight: 600; font-size: 12px; }
+.passos li.atual { background: var(--destaque-claro); color: var(--destaque); font-weight: 600; }
+.passos li.feito { color: var(--sucesso); }
+.cores { display: flex; gap: 8px; }
+.cor { width: 32px; height: 32px; border-radius: 16px; border: 2px solid transparent; cursor: pointer; }
+.cor.escolhida { outline: 3px solid var(--texto); outline-offset: 2px; }
+.mini-grade { display: grid; grid-template-columns: 96px repeat(6, minmax(0, 1fr)); gap: 2px; font-size: 11px; }
+.mini-grade .dia { text-align: center; font-weight: 600; color: var(--texto-2); padding: 4px 0; }
+.mini-grade .hora { color: var(--texto-3); display: flex; align-items: center; }
+.mini-grade .slot { height: 24px; border: 1px solid var(--borda); border-radius: 5px; background: #fff; font-size: 11px; font-weight: 700; cursor: pointer; }
+.mini-grade .slot:hover { border-color: var(--destaque); }
+.conferencia { align-self: flex-end; padding: 10px 14px; border-radius: 10px; font-size: 14px; font-weight: 600; }
+.conferencia.ok { background: #ebfbee; color: var(--sucesso); }
+.conferencia.aviso { background: #fff4e6; color: var(--alerta-texto); }
+.bloco { border: 1px solid var(--borda); border-radius: 12px; padding: 14px; display: flex; flex-direction: column; gap: 8px; }
+.bloco-topo { display: flex; align-items: flex-end; gap: 14px; flex-wrap: wrap; }
+.bloco-topo strong { font-size: 15px; min-width: 90px; align-self: center; }
+.campo.pequeno input { width: 90px; height: 40px; }
+.alternar { display: flex; border: 1px solid var(--borda-forte); border-radius: 10px; overflow: hidden; height: 40px; }
+.alternar button { border: 0; background: #fff; padding: 0 12px; font-size: 13px; cursor: pointer; }
+.alternar button.ativo { background: var(--destaque); color: #fff; font-weight: 600; }
+.avaliacao-linha { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+.avaliacao-linha input { height: 36px; padding: 0 8px; border: 1px solid var(--borda-forte); border-radius: 8px; }
+.remover { width: 36px; height: 36px; border: 1px solid var(--borda-forte); border-radius: 8px; background: #fff; cursor: pointer; color: var(--texto-2); }
+.nota-linha { display: flex; align-items: center; gap: 10px; padding: 8px 0; border-bottom: 1px solid var(--borda); }
+.nota-linha > span:first-child { flex: 1; }
+.nota-linha input { height: 40px; padding: 0 10px; border: 1px solid var(--borda-forte); border-radius: 8px; }
+.card.destaque { background: var(--destaque-claro); display: flex; flex-direction: column; gap: 6px; }
+.numero-grande { font-size: 24px; font-weight: 700; }
+
+/* Hoje */
+.titulo-card { margin: 0 0 12px; font-size: 16px; }
+.aula { display: flex; gap: 12px; align-items: stretch; padding: 12px; border-radius: 10px; background: var(--fundo); margin-bottom: 8px; }
+.aula .faixa { width: 6px; border-radius: 3px; }
+.aula-nome { font-weight: 600; font-size: 15px; }

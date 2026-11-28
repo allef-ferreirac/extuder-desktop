@@ -12,7 +12,10 @@ import {
   Periodo,
   prepararBanco,
 } from './lib/db';
-import { formatarData, SLOTS_UFOP } from './lib/calculos';
+import { agruparAulasDoDia, diaSemana, formatarData, SLOTS_UFOP } from './lib/calculos';
+import { hojeISO } from './lib/util';
+import AssistenteMateria from './AssistenteMateria';
+import CampoData from './CampoData';
 
 type Tela = 'hoje' | 'horarios' | 'notas' | 'faltas';
 
@@ -24,11 +27,6 @@ const TELAS: { id: Tela; nome: string }[] = [
 ];
 
 const DIAS = ['Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'];
-
-/** Hoje no fuso de São Paulo, em aaaa-mm-dd. */
-function hojeISO(): string {
-  return new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo' }).format(new Date());
-}
 
 function diaDaSemanaPorExtenso(): string {
   return new Intl.DateTimeFormat('pt-BR', { weekday: 'long', timeZone: 'America/Sao_Paulo' }).format(new Date());
@@ -49,6 +47,7 @@ export default function App() {
   const [horarios, setHorarios] = useState<HorarioComMateria[]>([]);
   const [tela, setTela] = useState<Tela>('hoje');
   const [novoPeriodoAberto, setNovoPeriodoAberto] = useState(false);
+  const [assistenteAberto, setAssistenteAberto] = useState(false);
 
   const ativo = periodos.find((p) => p.ativo === 1) ?? null;
 
@@ -131,7 +130,7 @@ export default function App() {
             {info.erro_backup
               ? `Backup falhou: ${info.erro_backup}`
               : info.ultimo_backup
-                ? `Backup automático\n${textoBackup(info.ultimo_backup)} · ${info.total_backups} cópias`
+                ? `Backup automático\n${textoBackup(info.ultimo_backup)} · ${info.total_backups} ${info.total_backups === 1 ? 'cópia' : 'cópias'}`
                     .split('\n')
                     .map((l, i) => <div key={i}>{l}</div>)
                 : 'Primeiro uso: o backup começa na próxima abertura.'}
@@ -140,11 +139,22 @@ export default function App() {
       </nav>
 
       <main className="conteudo">
-        {tela === 'hoje' && <TelaHoje ativo={ativo} materias={materias} abrirNovoPeriodo={() => setNovoPeriodoAberto(true)} />}
+        {tela === 'hoje' && <TelaHoje ativo={ativo} materias={materias} horarios={horarios} abrirNovoPeriodo={() => setNovoPeriodoAberto(true)} abrirAssistente={() => setAssistenteAberto(true)} />}
         {tela === 'horarios' && <TelaHorarios ativo={ativo} materias={materias} horarios={horarios} />}
         {tela === 'notas' && <TelaVazia titulo="Notas" ativo={ativo} texto="As notas por matéria aparecem aqui depois que você cadastrar matérias e avaliações." />}
         {tela === 'faltas' && <TelaVazia titulo="Faltas" ativo={ativo} texto="O controle de faltas por matéria aparece aqui depois que você cadastrar matérias." />}
       </main>
+
+      {assistenteAberto && ativo && (
+        <AssistenteMateria
+          periodo={ativo}
+          fechar={() => setAssistenteAberto(false)}
+          salvo={async () => {
+            setAssistenteAberto(false);
+            await recarregar();
+          }}
+        />
+      )}
 
       {novoPeriodoAberto && (
         <JanelaNovoPeriodo
@@ -175,7 +185,21 @@ function Cabecalho({ titulo, ativo }: { titulo: string; ativo: Periodo | null })
   );
 }
 
-function TelaHoje({ ativo, materias, abrirNovoPeriodo }: { ativo: Periodo | null; materias: MateriaResumo[]; abrirNovoPeriodo: () => void }) {
+function TelaHoje({
+  ativo,
+  materias,
+  horarios,
+  abrirNovoPeriodo,
+  abrirAssistente,
+}: {
+  ativo: Periodo | null;
+  materias: MateriaResumo[];
+  horarios: HorarioComMateria[];
+  abrirNovoPeriodo: () => void;
+  abrirAssistente: () => void;
+}) {
+  const porId = new Map(materias.map((m) => [m.id, m]));
+  const aulasHoje = agruparAulasDoDia(horarios, diaSemana(hojeISO()));
   return (
     <>
       <div className="cabecalho">
@@ -183,7 +207,7 @@ function TelaHoje({ ativo, materias, abrirNovoPeriodo }: { ativo: Periodo | null
           <div className="subtitulo">{diaDaSemanaPorExtenso()}</div>
           <h1>{formatarData(hojeISO())}</h1>
         </div>
-        <button className="botao primario" disabled title="Chega na próxima etapa">
+        <button className="botao primario" onClick={abrirAssistente} disabled={!ativo} title={ativo ? undefined : 'Crie um período primeiro'}>
           + Nova matéria
         </button>
       </div>
@@ -198,10 +222,36 @@ function TelaHoje({ ativo, materias, abrirNovoPeriodo }: { ativo: Periodo | null
       ) : materias.length === 0 ? (
         <div className="vazio">
           <strong>Nenhuma matéria em {ativo.nome}</strong>
-          <span>O cadastro de matérias (botão "+ Nova matéria") chega na próxima etapa.</span>
+          <span>Cadastre suas matérias no botão "+ Nova matéria".</span>
         </div>
       ) : (
-        <div className="card">{materias.length} matérias cadastradas.</div>
+        <div className="card">
+          <h2 className="titulo-card">Aulas de hoje</h2>
+          {aulasHoje.length === 0 ? (
+            <div className="subtitulo">Sem aulas hoje.</div>
+          ) : (
+            aulasHoje.map((a) => {
+              const m = porId.get(a.materia_id);
+              if (!m) return null;
+              return (
+                <div key={`${a.materia_id}-${a.slotInicio}`} className="aula">
+                  <div className="faixa" style={{ background: m.cor }} />
+                  <div>
+                    <div className="aula-nome">
+                      {m.codigo}·{a.tipo} — {m.nome}
+                    </div>
+                    <div className="subtitulo">
+                      {a.inicio}–{a.fim} · slots {a.slotInicio}
+                      {a.slotFim !== a.slotInicio ? `–${a.slotFim}` : ''}
+                      {m.predio ? ` · ${m.predio}` : ''}
+                    </div>
+                  </div>
+                </div>
+              );
+            })
+          )}
+          <div className="subtitulo" style={{ marginTop: 12 }}>{materias.length} {materias.length === 1 ? 'matéria' : 'matérias'} em {ativo.nome}.</div>
+        </div>
       )}
     </>
   );
@@ -260,7 +310,7 @@ function JanelaNovoPeriodo({ periodos, fechar, salvo }: { periodos: Periodo[]; f
   const [salvando, setSalvando] = useState(false);
 
   async function salvar() {
-    if (!nome.trim() || !inicio || !fim) return setErro('Preencha nome, início e fim.');
+    if (!nome.trim() || !inicio || !fim) return setErro('Preencha nome, início e fim (datas em dd/mm/aaaa).');
     if (fim < inicio) return setErro('A data de fim precisa ser depois do início.');
     setSalvando(true);
     try {
@@ -283,11 +333,11 @@ function JanelaNovoPeriodo({ periodos, fechar, salvo }: { periodos: Periodo[]; f
         <div className="linha">
           <label className="campo">
             Início das aulas
-            <input type="date" value={inicio} onChange={(e) => setInicio(e.target.value)} />
+            <CampoData valor={inicio} aoMudar={setInicio} />
           </label>
           <label className="campo">
             Fim das aulas
-            <input type="date" value={fim} onChange={(e) => setFim(e.target.value)} />
+            <CampoData valor={fim} aoMudar={setFim} />
           </label>
         </div>
         {periodos.length > 0 && (
