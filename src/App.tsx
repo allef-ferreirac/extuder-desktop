@@ -6,16 +6,17 @@ import {
   InfoApp,
   infoApp,
   listarHorarios,
-  listarMaterias,
+  listarMateriasCompletas,
   listarPeriodos,
-  MateriaResumo,
+  MateriaCompleta,
   Periodo,
   prepararBanco,
 } from './lib/db';
-import { agruparAulasDoDia, diaSemana, formatarData, SLOTS_UFOP } from './lib/calculos';
+import { formatarData, SLOTS_UFOP } from './lib/calculos';
 import { hojeISO } from './lib/util';
 import AssistenteMateria from './AssistenteMateria';
 import CampoData from './CampoData';
+import { JanelaNota, NotaParaLancar, TelaFaltas, TelaHoje, TelaNotas } from './telas';
 
 type Tela = 'hoje' | 'horarios' | 'notas' | 'faltas';
 
@@ -28,10 +29,6 @@ const TELAS: { id: Tela; nome: string }[] = [
 
 const DIAS = ['Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'];
 
-function diaDaSemanaPorExtenso(): string {
-  return new Intl.DateTimeFormat('pt-BR', { weekday: 'long', timeZone: 'America/Sao_Paulo' }).format(new Date());
-}
-
 /** "extuder-20261128-031500.db" → "28/11/2026 às 03:15" */
 function textoBackup(nome: string): string {
   const m = nome.match(/extuder-(\d{4})(\d{2})(\d{2})-(\d{2})(\d{2})/);
@@ -43,11 +40,12 @@ export default function App() {
   const [erroFatal, setErroFatal] = useState<string | null>(null);
   const [info, setInfo] = useState<InfoApp | null>(null);
   const [periodos, setPeriodos] = useState<Periodo[]>([]);
-  const [materias, setMaterias] = useState<MateriaResumo[]>([]);
+  const [materias, setMaterias] = useState<MateriaCompleta[]>([]);
   const [horarios, setHorarios] = useState<HorarioComMateria[]>([]);
   const [tela, setTela] = useState<Tela>('hoje');
   const [novoPeriodoAberto, setNovoPeriodoAberto] = useState(false);
   const [assistenteAberto, setAssistenteAberto] = useState(false);
+  const [notaAberta, setNotaAberta] = useState<NotaParaLancar | null>(null);
 
   const ativo = periodos.find((p) => p.ativo === 1) ?? null;
 
@@ -56,7 +54,7 @@ export default function App() {
     setPeriodos(ps);
     const a = ps.find((p) => p.ativo === 1);
     if (a) {
-      setMaterias(await listarMaterias(a.id));
+      setMaterias(await listarMateriasCompletas(a.id, hojeISO()));
       setHorarios(await listarHorarios(a.id));
     } else {
       setMaterias([]);
@@ -127,22 +125,47 @@ export default function App() {
         </button>
         {info && (
           <div className={`backup ${info.erro_backup ? 'erro' : ''}`} title={info.pasta}>
-            {info.erro_backup
-              ? `Backup falhou: ${info.erro_backup}`
-              : info.ultimo_backup
-                ? `Backup automático\n${textoBackup(info.ultimo_backup)} · ${info.total_backups} ${info.total_backups === 1 ? 'cópia' : 'cópias'}`
-                    .split('\n')
-                    .map((l, i) => <div key={i}>{l}</div>)
-                : 'Primeiro uso: o backup começa na próxima abertura.'}
+            {info.erro_backup ? (
+              `Backup falhou: ${info.erro_backup}`
+            ) : info.ultimo_backup ? (
+              <>
+                <div>Backup automático</div>
+                <div>
+                  {textoBackup(info.ultimo_backup)} · {info.total_backups} {info.total_backups === 1 ? 'cópia' : 'cópias'}
+                </div>
+              </>
+            ) : (
+              'Primeiro uso: o backup começa na próxima abertura.'
+            )}
           </div>
         )}
       </nav>
 
       <main className="conteudo">
-        {tela === 'hoje' && <TelaHoje ativo={ativo} materias={materias} horarios={horarios} abrirNovoPeriodo={() => setNovoPeriodoAberto(true)} abrirAssistente={() => setAssistenteAberto(true)} />}
+        {tela === 'hoje' && (
+          <TelaHoje
+            ativo={ativo}
+            materias={materias}
+            horarios={horarios}
+            abrirNovoPeriodo={() => setNovoPeriodoAberto(true)}
+            abrirAssistente={() => setAssistenteAberto(true)}
+            abrirNota={setNotaAberta}
+            recarregar={recarregar}
+          />
+        )}
         {tela === 'horarios' && <TelaHorarios ativo={ativo} materias={materias} horarios={horarios} />}
-        {tela === 'notas' && <TelaVazia titulo="Notas" ativo={ativo} texto="As notas por matéria aparecem aqui depois que você cadastrar matérias e avaliações." />}
-        {tela === 'faltas' && <TelaVazia titulo="Faltas" ativo={ativo} texto="O controle de faltas por matéria aparece aqui depois que você cadastrar matérias." />}
+        {tela === 'notas' && (
+          <>
+            <Cabecalho titulo="Notas" ativo={ativo} />
+            <TelaNotas materias={materias} abrirNota={setNotaAberta} />
+          </>
+        )}
+        {tela === 'faltas' && (
+          <>
+            <Cabecalho titulo="Faltas" ativo={ativo} />
+            <TelaFaltas materias={materias} recarregar={recarregar} />
+          </>
+        )}
       </main>
 
       {assistenteAberto && ativo && (
@@ -151,6 +174,17 @@ export default function App() {
           fechar={() => setAssistenteAberto(false)}
           salvo={async () => {
             setAssistenteAberto(false);
+            await recarregar();
+          }}
+        />
+      )}
+
+      {notaAberta && (
+        <JanelaNota
+          alvo={notaAberta}
+          fechar={() => setNotaAberta(null)}
+          salvo={async () => {
+            setNotaAberta(null);
             await recarregar();
           }}
         />
@@ -185,79 +219,7 @@ function Cabecalho({ titulo, ativo }: { titulo: string; ativo: Periodo | null })
   );
 }
 
-function TelaHoje({
-  ativo,
-  materias,
-  horarios,
-  abrirNovoPeriodo,
-  abrirAssistente,
-}: {
-  ativo: Periodo | null;
-  materias: MateriaResumo[];
-  horarios: HorarioComMateria[];
-  abrirNovoPeriodo: () => void;
-  abrirAssistente: () => void;
-}) {
-  const porId = new Map(materias.map((m) => [m.id, m]));
-  const aulasHoje = agruparAulasDoDia(horarios, diaSemana(hojeISO()));
-  return (
-    <>
-      <div className="cabecalho">
-        <div>
-          <div className="subtitulo">{diaDaSemanaPorExtenso()}</div>
-          <h1>{formatarData(hojeISO())}</h1>
-        </div>
-        <button className="botao primario" onClick={abrirAssistente} disabled={!ativo} title={ativo ? undefined : 'Crie um período primeiro'}>
-          + Nova matéria
-        </button>
-      </div>
-      {!ativo ? (
-        <div className="vazio">
-          <strong>Comece criando o período letivo</strong>
-          <span>Informe o nome (ex.: 2026/2) e as datas de início e fim das aulas.</span>
-          <button className="botao primario" onClick={abrirNovoPeriodo}>
-            Criar período
-          </button>
-        </div>
-      ) : materias.length === 0 ? (
-        <div className="vazio">
-          <strong>Nenhuma matéria em {ativo.nome}</strong>
-          <span>Cadastre suas matérias no botão "+ Nova matéria".</span>
-        </div>
-      ) : (
-        <div className="card">
-          <h2 className="titulo-card">Aulas de hoje</h2>
-          {aulasHoje.length === 0 ? (
-            <div className="subtitulo">Sem aulas hoje.</div>
-          ) : (
-            aulasHoje.map((a) => {
-              const m = porId.get(a.materia_id);
-              if (!m) return null;
-              return (
-                <div key={`${a.materia_id}-${a.slotInicio}`} className="aula">
-                  <div className="faixa" style={{ background: m.cor }} />
-                  <div>
-                    <div className="aula-nome">
-                      {m.codigo}·{a.tipo} — {m.nome}
-                    </div>
-                    <div className="subtitulo">
-                      {a.inicio}–{a.fim} · slots {a.slotInicio}
-                      {a.slotFim !== a.slotInicio ? `–${a.slotFim}` : ''}
-                      {m.predio ? ` · ${m.predio}` : ''}
-                    </div>
-                  </div>
-                </div>
-              );
-            })
-          )}
-          <div className="subtitulo" style={{ marginTop: 12 }}>{materias.length} {materias.length === 1 ? 'matéria' : 'matérias'} em {ativo.nome}.</div>
-        </div>
-      )}
-    </>
-  );
-}
-
-function TelaHorarios({ ativo, materias, horarios }: { ativo: Periodo | null; materias: MateriaResumo[]; horarios: HorarioComMateria[] }) {
+function TelaHorarios({ ativo, materias, horarios }: { ativo: Periodo | null; materias: MateriaCompleta[]; horarios: HorarioComMateria[] }) {
   const porId = new Map(materias.map((m) => [m.id, m]));
   const celula = (dia: number, slot: number) => horarios.find((h) => h.dia_semana === dia && h.slot === slot);
   return (
@@ -271,12 +233,14 @@ function TelaHorarios({ ativo, materias, horarios }: { ativo: Periodo | null; ma
           ))}
           {SLOTS_UFOP.map((s) => (
             <Fragment key={s.slot}>
-              <div className="hora">{s.slot} · {s.inicio}</div>
+              <div className="hora">
+                <span className="hora-num">{s.slot}</span> {s.inicio}–{s.fim}
+              </div>
               {DIAS.map((_, i) => {
                 const h = celula(i + 1, s.slot);
                 const m = h ? porId.get(h.materia_id) : undefined;
                 return (
-                  <div key={i} className="celula" style={m ? { background: m.cor } : undefined}>
+                  <div key={i} className="celula" style={m ? { background: m.cor } : undefined} title={m ? `${m.nome}${m.predio ? ' · ' + m.predio : ''}` : undefined}>
                     {m && h ? `${m.codigo}·${h.tipo}` : ''}
                   </div>
                 );
@@ -285,17 +249,23 @@ function TelaHorarios({ ativo, materias, horarios }: { ativo: Periodo | null; ma
           ))}
         </div>
       </div>
-    </>
-  );
-}
-
-function TelaVazia({ titulo, ativo, texto }: { titulo: string; ativo: Periodo | null; texto: string }) {
-  return (
-    <>
-      <Cabecalho titulo={titulo} ativo={ativo} />
-      <div className="vazio">
-        <span>{texto}</span>
-      </div>
+      {materias.length > 0 && (
+        <div className="card legenda">
+          {materias.map((m) => {
+            const semanais = horarios.filter((h) => h.materia_id === m.id).length;
+            return (
+              <div key={m.id} className="legenda-item">
+                <span className="ponto" style={{ background: m.cor }} />
+                <span>
+                  <strong>{m.codigo}</strong>
+                  {m.turma ? ` · Turma ${m.turma}` : ''} · {m.nome}
+                  {m.predio ? ` · ${m.predio}` : ''} · {semanais} {semanais === 1 ? 'aula' : 'aulas'}/semana
+                </span>
+              </div>
+            );
+          })}
+        </div>
+      )}
     </>
   );
 }

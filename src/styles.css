@@ -57,7 +57,7 @@ button, input, select { font: inherit; color: inherit; }
 .vazio { background: var(--card); border-radius: 14px; padding: 40px; text-align: center; color: var(--texto-2); display: flex; flex-direction: column; gap: 12px; align-items: center; }
 .vazio strong { color: var(--texto); font-size: 16px; }
 
-.grade { display: grid; grid-template-columns: 104px repeat(6, minmax(0, 1fr)); gap: 3px; font-size: 12px; min-width: 640px; }
+.grade { display: grid; grid-template-columns: 128px repeat(6, minmax(0, 1fr)); gap: 3px; font-size: 12px; min-width: 640px; }
 .grade .dia { text-align: center; font-weight: 600; padding: 6px 0; color: var(--texto-2); }
 .grade .hora { padding: 0 4px; color: var(--texto-3); font-size: 11px; display: flex; align-items: center; }
 .grade .celula { height: 30px; border-radius: 6px; background: var(--fundo); display: grid; place-items: center; color: #fff; font-weight: 600; }
@@ -86,7 +86,7 @@ button, input, select { font: inherit; color: inherit; }
 .cores { display: flex; gap: 8px; }
 .cor { width: 32px; height: 32px; border-radius: 16px; border: 2px solid transparent; cursor: pointer; }
 .cor.escolhida { outline: 3px solid var(--texto); outline-offset: 2px; }
-.mini-grade { display: grid; grid-template-columns: 96px repeat(6, minmax(0, 1fr)); gap: 2px; font-size: 11px; }
+.mini-grade { display: grid; grid-template-columns: 118px repeat(6, minmax(0, 1fr)); gap: 2px; font-size: 11px; }
 .mini-grade .dia { text-align: center; font-weight: 600; color: var(--texto-2); padding: 4px 0; }
 .mini-grade .hora { color: var(--texto-3); display: flex; align-items: center; }
 .mini-grade .slot { height: 24px; border: 1px solid var(--borda); border-radius: 5px; background: #fff; font-size: 11px; font-weight: 700; cursor: pointer; }
@@ -115,3 +115,43 @@ button, input, select { font: inherit; color: inherit; }
 .aula { display: flex; gap: 12px; align-items: stretch; padding: 12px; border-radius: 10px; background: var(--fundo); margin-bottom: 8px; }
 .aula .faixa { width: 6px; border-radius: 3px; }
 .aula-nome { font-weight: 600; font-size: 15px; }
+
+/* Etapa 4 */
+.hora-num { display: inline-block; min-width: 18px; font-weight: 700; color: var(--texto-2); }
+.ponto { width: 12px; height: 12px; border-radius: 3px; flex: none; display: inline-block; }
+.legenda { display: flex; flex-direction: column; gap: 8px; font-size: 13px; }
+.legenda-item { display: flex; gap: 10px; align-items: center; }
+.duas-colunas { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; align-items: start; }
+.coluna { display: flex; flex-direction: column; gap: 14px; }
+.card.prova { display: flex; flex-direction: column; gap: 8px; }
+.etiqueta { font-size: 12px; font-weight: 600; color: var(--destaque); letter-spacing: 0.04em; }
+.prova-titulo { font-size: 20px; font-weight: 700; }
+.conteudo-prova { font-size: 14px; background: var(--fundo); border-radius: 8px; padding: 10px 12px; }
+.linha-acao { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 20px; font-size: 14px; }
+.botao.contorno { border-color: var(--destaque); color: var(--destaque); font-weight: 600; }
+.card.alerta { border: 1px solid; display: flex; flex-direction: column; gap: 4px; padding: 14px 20px; font-size: 14px; }
+.aula { align-items: center; }
+.lista-notas { display: flex; flex-direction: column; gap: 12px; max-width: 1000px; }
+.nota-materia { padding: 0; }
+.nota-materia.expandida { outline: 1px solid #c9d3f5; }
+.nota-cabeca { width: 100%; min-height: 60px; border: 0; background: none; display: flex; align-items: center; gap: 14px; padding: 0 20px; text-align: left; cursor: pointer; border-radius: 14px; }
+.nota-cabeca:hover { background: #fafbfc; }
+.nota-nome { flex: 1; font-size: 15px; font-weight: 600; }
+.nota-valor { font-size: 22px; font-weight: 700; }
+.nota-situacao { width: 260px; text-align: right; font-size: 13px; font-weight: 600; }
+.nota-detalhe { padding: 4px 20px 18px; display: flex; flex-direction: column; gap: 14px; }
+.blocos-grade { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
+.bloco-nota { display: flex; flex-direction: column; gap: 6px; font-size: 13px; }
+.bloco-nota-topo { display: flex; justify-content: space-between; gap: 8px; }
+.barra { height: 8px; border-radius: 4px; background: #e9ecf2; overflow: hidden; }
+.barra > div { height: 100%; border-radius: 4px; }
+.avaliacoes-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.chip { border: 1px solid var(--borda-forte); background: #fff; border-radius: 14px; padding: 4px 10px; font-size: 12px; cursor: pointer; }
+.chip:hover { border-color: var(--destaque); color: var(--destaque); }
+.nota-rodape { display: flex; gap: 16px; align-items: center; flex-wrap: wrap; }
+.grade-faltas { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 16px; }
+.falta-card { display: flex; flex-direction: column; gap: 10px; }
+.falta-topo { display: flex; gap: 10px; align-items: center; font-size: 15px; }
+.falta-botoes { display: flex; gap: 10px; }
+.falta-botoes .botao { flex: 1; font-size: 20px; }
+.aula .faixa { align-self: stretch; }

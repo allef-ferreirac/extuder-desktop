@@ -287,7 +287,7 @@ export default function AssistenteMateria({ periodo, fechar, salvo }: { periodo:
                   ))}
                   {SLOTS_UFOP.map((s) => (
                     <Fragment key={s.slot}>
-                      <div className="hora">{s.slot} · {s.inicio}</div>
+                      <div className="hora"><span className="hora-num">{s.slot}</span> {s.inicio}–{s.fim}</div>
                       {DIAS.map((d, i) => {
                         const t = grade[`${i + 1}-${s.slot}`];
                         return (
